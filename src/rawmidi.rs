@@ -306,7 +306,7 @@ pub struct IO<'a>(&'a Rawmidi);
 impl<'a> std::io::Read for IO<'a> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         let r = unsafe { alsa::snd_rawmidi_read((self.0).0, buf.as_mut_ptr() as *mut c_void, buf.len() as size_t) };
-        if r < 0 { Err(std::io::Error::from_raw_os_error(r as i32)) }
+        if r < 0 { Err(std::io::Error::from_raw_os_error(-r as i32)) }
         else { Ok(r as usize) }
     }
 }
@@ -315,7 +315,7 @@ impl<'a> std::io::Read for IO<'a> {
 impl<'a> std::io::Write for IO<'a> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let r = unsafe { alsa::snd_rawmidi_write((self.0).0, buf.as_ptr() as *const c_void, buf.len() as size_t) };
-        if r < 0 { Err(std::io::Error::from_raw_os_error(r as i32)) }
+        if r < 0 { Err(std::io::Error::from_raw_os_error(-r as i32)) }
         else { Ok(r as usize) }
     }
     fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
