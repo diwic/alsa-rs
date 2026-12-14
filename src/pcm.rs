@@ -502,7 +502,7 @@ impl<'a, S: Copy> std::io::Write for IO<'a, S> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let size = self.0.bytes_to_frames(buf.len() as isize) as alsa::snd_pcm_uframes_t; // TODO: Do we need to check for overflow here?
         let r = unsafe { alsa::snd_pcm_writei((self.0).0, buf.as_ptr() as *const c_void, size) };
-        if r < 0 { Err(std::io::Error::from_raw_os_error(r as i32)) }
+        if r < 0 { Err(std::io::Error::from_raw_os_error(-r as i32)) }
         else { Ok(self.0.frames_to_bytes(r) as usize) }
     }
     fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
