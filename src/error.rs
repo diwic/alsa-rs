@@ -57,6 +57,10 @@ pub fn from_alloc(func: &'static str, s: *mut c_char) -> Result<String> {
     Ok(ss)
 }
 
+/// Converts a return value of an ALSA function into a `Result`.
+///
+/// A negative `r` is a negated errno (ALSA convention); `Error::new` stores
+/// it as a positive errno.
 pub fn from_code(func: &'static str, r: c_int) -> Result<c_int> {
     if r < 0 {
         Err(Error::new(func, r))
@@ -66,8 +70,10 @@ pub fn from_code(func: &'static str, r: c_int) -> Result<c_int> {
 }
 
 impl Error {
+    /// An error of `func`, with `res` either an errno or a negated errno, as
+    /// ALSA functions return; it is stored as a positive errno either way.
     pub fn new(func: &'static str, res: c_int) -> Error {
-        Self(func, res)
+        Self(func, if res < 0 { -res } else { res })
     }
 
     pub fn last(func: &'static str) -> Error {
@@ -94,10 +100,7 @@ impl Error {
         self.0
     }
 
-    /// Underlying error
-    ///
-    /// Match this against the re-export of `nix::Error` in this crate, not against a specific version
-    /// of the nix crate. The nix crate version might be updated with minor updates of this library.
+    /// Underlying error, as a positive errno value (e.g. `libc::ENODEV`).
     pub fn errno(&self) -> i32 {
         self.1
     }
@@ -215,6 +218,19 @@ impl From<Error> for fmt::Error {
     fn from(_: Error) -> fmt::Error {
         fmt::Error
     }
+}
+
+#[test]
+fn errors_store_positive_errno() {
+    assert_eq!(from_code("f", 0), Ok(0));
+    assert_eq!(from_code("f", 5), Ok(5));
+    let e = from_code("snd_pcm_poll_descriptors_revents", -libc::ENODEV).unwrap_err();
+    assert_eq!(e.func(), "snd_pcm_poll_descriptors_revents");
+    assert_eq!(e.errno(), libc::ENODEV);
+    // Same value as an error coming through acheck!/Error::new with a positive errno.
+    assert_eq!(e, Error::new("snd_pcm_poll_descriptors_revents", libc::ENODEV));
+    assert_eq!(Error::new("f", -libc::EPIPE).errno(), libc::EPIPE);
+    assert!(::alloc::format!("{}", e).contains("No such device"));
 }
 
 #[test]
